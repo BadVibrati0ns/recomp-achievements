@@ -845,15 +845,32 @@ void ApplyPointsCap(std::vector<Achievement>& achievements, uint32_t cap) {
 
 void ScalePointsTo(std::vector<Achievement>& achievements, uint32_t target) {
   uint64_t total = 0;
-  for (const auto& a : achievements) total += a.points;
+  size_t ones = 0, others = 0;
+  for (const auto& a : achievements) {
+    total += a.points;
+    if (a.points == 1) ++ones;
+    else if (a.points) ++others;
+  }
   if (target == 0 || total == 0 || total == target) return;
 
-  // Largest remainder: round each share down (at least 1), then hand the
-  // missing points to the shares still owed the most, so they spread
-  // instead of piling onto one achievement. A share raised to the 1-point
+  // 1-point (joke) achievements keep their point, when there's anything else
+  // to scale and room for it; the rest share what's left.
+  const bool keep_ones = others > 0 && ones + others <= target;
+  const uint64_t rest = keep_ones ? target - ones : target;
+  const uint64_t rest_total = keep_ones ? total - ones : total;
+  auto scaled = [&](const Achievement& a) { return a.points > 1 || (a.points == 1 && !keep_ones); };
+  // Work in steps of 5 when there's room for 5 each, so values read 5, 10, 15
+  // instead of 7 or 13; otherwise single points.
+  const size_t count = keep_ones ? others : ones + others;
+  const uint32_t step = count * 5 <= rest ? 5 : 1;
+  const uint64_t steps = rest / step;
+
+  // Largest remainder: round each share down (at least one step), then hand the
+  // missing steps to the shares still owed the most, so they spread
+  // instead of piling onto one achievement. A share raised to the one-step
   // minimum is already over and comes last, which keeps a smaller value
   // from ever ending up above a larger one.
-  const double factor = static_cast<double>(target) / static_cast<double>(total);
+  const double factor = static_cast<double>(steps) / static_cast<double>(rest_total);
   std::vector<double> exact(achievements.size(), 0.0);
   std::vector<uint32_t> source(achievements.size(), 0);
   std::vector<size_t> order;
@@ -861,27 +878,28 @@ void ScalePointsTo(std::vector<Achievement>& achievements, uint32_t target) {
   for (size_t i = 0; i < achievements.size(); ++i) {
     auto& a = achievements[i];
     source[i] = a.points;
-    if (a.points == 0) continue;
+    if (!scaled(a)) continue;
     exact[i] = a.points * factor;
     a.points = std::max(1u, static_cast<uint32_t>(std::floor(exact[i])));
     scaled_total += a.points;
     order.push_back(i);
   }
   auto owed = [&](size_t i) { return exact[i] - achievements[i].points; };
-  if (scaled_total < target) {
+  if (scaled_total < steps) {
     // Most owed first; ties go to the larger value, then the earlier one.
     std::stable_sort(order.begin(), order.end(), [&](size_t x, size_t y) {
       if (owed(x) != owed(y)) return owed(x) > owed(y);
       return source[x] > source[y];
     });
-    for (size_t k = 0; scaled_total < target; k = (k + 1) % order.size()) {
+    for (size_t k = 0; scaled_total < steps; k = (k + 1) % order.size()) {
       ++achievements[order[k]].points;
       ++scaled_total;
     }
   }
-  // Raising tiny shares to 1 can overshoot: take points back from the shares
-  // most over what they're owed (the smaller value, then the later one, on ties).
-  while (scaled_total > target) {
+  // Raising tiny shares to one step can overshoot: take steps back from the
+  // shares most over what they're owed (the smaller value, then the later
+  // one, on ties).
+  while (scaled_total > steps) {
     size_t best = achievements.size();
     for (size_t i : order) {
       if (achievements[i].points <= 1) continue;
@@ -892,6 +910,25 @@ void ScalePointsTo(std::vector<Achievement>& achievements, uint32_t target) {
     if (best == achievements.size()) break;
     --achievements[best].points;
     --scaled_total;
+  }
+  for (size_t i : order) achievements[i].points *= step;
+  // The leftover 1-4 points go to one value, preferably one ending in 5 so it
+  // reads 49 or 99 rather than 52: the largest such value, else the largest
+  // of all (the larger source, then the first, on ties). Staying under the
+  // next step keeps the order.
+  if (const uint32_t leftover = static_cast<uint32_t>(rest % step)) {
+    auto better = [&](size_t x, size_t y) {
+      const bool x5 = achievements[x].points % 10 == 5, y5 = achievements[y].points % 10 == 5;
+      if (x5 != y5) return x5;
+      const uint32_t px = achievements[x].points, py = achievements[y].points;
+      if (px != py) return px > py;
+      if (source[x] != source[y]) return source[x] > source[y];
+      return x < y;
+    };
+    size_t pick = order.front();
+    for (size_t i : order)
+      if (better(i, pick)) pick = i;
+    achievements[pick].points += leftover;
   }
 }
 

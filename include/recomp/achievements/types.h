@@ -92,7 +92,8 @@ struct AchievementSet {
   Platform platform = Platform::kCustom;
   std::string category;     // Default category for its achievements.
   uint32_t points_cap = 0;  // 0 = no cap; otherwise points are scaled to fit.
-  // 0 = off; otherwise points are scaled up or down to exactly this total
+  // 0 = off; otherwise points are scaled up or down to exactly this total:
+  // 1-pointers stay at 1, the rest in multiples of 5 when there's room
   // (beats points_cap).
   uint32_t points_total = 0;
   // Whether the set counts until the player turns it on or off

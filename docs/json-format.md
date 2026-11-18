@@ -56,7 +56,7 @@ unknown key is an error, which catches typos like `"descripton"`.
 | `platform`   | string  | `"custom"` | `custom`, `xbox360`, `ps3` or `retroachievements`. Picks the default popup style and how `platform_id` is read. |
 | `category`   | string  | `""`    | Category for achievements that don't set their own. |
 | `points_cap` | integer | `0`     | If the points add up to more than this they are scaled to exactly this total (see [Points cap](#points-cap)). `0`: no cap. |
-| `points_total` | integer | `0`   | The points are scaled up or down to exactly this total, e.g. `1000` (see [Points cap](#points-cap)). Beats `points_cap`. `0`: off. |
+| `points_total` | integer | `0`   | The points are scaled up or down to exactly this total, e.g. `1000`: 1-pointers stay at 1, the rest in multiples of 5 when there's room (see [Points cap](#points-cap)). Beats `points_cap`. `0`: off. |
 | `enabled`    | boolean | `true`  | Whether the set counts until the player turns it on or off in the settings (see [Sets that are off](#sets-that-are-off)). `false` suits optional packs, such as achievements that need servers that are gone. |
 | `credits`    | array   | `[]`    | [Credits](#credits) for the whole set. |
 | `source`     | object  | `{}`    | Free-form provenance: game id, URL, export date, tool. |
@@ -135,16 +135,24 @@ point at a time until the total is exactly the cap. This is the same scaling
 the older mod packs used.
 
 `points_total` scales in both directions, so a list worth 690 points with
-`"points_total": 1000` is worth exactly 1000, and one worth 1500 is too. Each
-value is rounded down (never below 1), and the points still missing go one each
-to the values still owed the most (the larger value, then the first, on ties),
-so they spread across the list instead of piling onto one achievement. A value
-raised to the 1-point minimum is already over its share and gets nothing more,
-so an achievement never ends up worth more than one that was worth more before.
-Equal values can still differ by one point when the leftover points don't
-divide evenly among them: 30 five-pointers in a 3338-point list scaled to 1000
-come out as 10 at 1 and 20 at 2. A set that needs exact tiers can list its
-points already scaled instead. A set already at the total, or with no points at all, is left
+`"points_total": 1000` is worth exactly 1000, and one worth 1500 is too.
+Achievements worth 1 point (jokes, usually) stay at 1, and the rest share what's
+left. When there's room for at least 5 each, those come out as multiples of 5
+(5, 10, 15, never 7 or 13). The 1-4 points that leaves over go to a single
+value, the largest one ending in 5 (or the largest of all when none does): with
+1 joke in a list scaled to 1000, a 45 becomes 49 or a 95 becomes 99, and 5 jokes
+leave nothing over. Without room for 5 each it works in single points. Each value is rounded down to a step (never below one step), and the
+steps still missing go one each to the values still owed the most (the larger
+value, then the first, on ties), so they spread across the list instead of
+piling onto one achievement. A value raised to the one-step minimum is already
+over its share and gets nothing more, so an achievement never ends up worth
+more than one that was worth more before. Equal values can still differ by one
+step when the leftover steps don't divide evenly among them: 59 five-pointers
+in a 690-point list scaled to 1000 come out as 37 at 5 and 22 at 10, and 30
+five-pointers in a 3338-point list of 314 come out as 10 at 1 and 20 at 2. A set
+that needs exact tiers can list its points already scaled instead. A list of
+nothing but 1-pointers scales like any other. A set already at the total, or
+with no points at all, is left
 alone. When a set has both keys, `points_total` is used and `points_cap`
 ignored.
 

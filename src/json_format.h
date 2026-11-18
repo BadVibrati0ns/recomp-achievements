@@ -60,9 +60,13 @@ bool HasProgress(const Progress& progress);
 // to the scaled value (at least 1), then trim or pad the largest until the
 // total is exactly the cap. Leaves sets at or under the cap untouched.
 void ApplyPointsCap(std::vector<Achievement>& achievements, uint32_t cap);
-// Scales points up or down to exactly total (at least 1 each), handing the
-// rounding remainder to the shares still owed the most; a smaller value never
-// ends up above a larger one. Leaves sets with no points (or total 0) untouched.
+// Scales points up or down to exactly total. 1-point achievements keep their
+// point; the rest come out in multiples of 5 (at least 5 each) when there's
+// room, with the 1-4 points that leaves over on one value (one ending in 5
+// when there is one, so 45 reads 49), else in single points (at least 1). The
+// rounding remainder goes to the shares still owed the most; a smaller value
+// never ends up above a larger one. Leaves sets already at the total, with no
+// points, or with total 0 untouched.
 void ScalePointsTo(std::vector<Achievement>& achievements, uint32_t total);
 
 }  // namespace recomp::achievements::detail

@@ -157,13 +157,12 @@ TEST(add_set_applies_points_total) {
   set.points_cap = 500;  // points_total wins.
   sys.AddSet(set);
   CHECK_EQ(sys.GetTotals("t").points, 1000u);
-  for (int i = 0; i < 97; ++i) CHECK(sys.Find("t:a" + std::to_string(i))->points >= 1u);
-  // The rounding remainder spreads: equal values stay within a point of
-  // each other, and bigger stays bigger.
+  // Steps of 5: the rounding remainder spreads, equal values stay within a
+  // step of each other, and bigger stays bigger.
   auto pts = [&](int i) { return sys.Find("t:a" + std::to_string(i))->points; };
-  for (int i = 0; i < 59; ++i) CHECK_EQ(pts(i), 7u);   // 7.25
-  for (int i = 59; i < 92; ++i) CHECK(pts(i) == 14u || pts(i) == 15u);  // 14.49
-  for (int i = 92; i < 97; ++i) CHECK_EQ(pts(i), 19u);  // 18.84
+  for (int i = 0; i < 59; ++i) CHECK(pts(i) == 5u || pts(i) == 10u);  // 7.25
+  for (int i = 59; i < 92; ++i) CHECK_EQ(pts(i), 15u);  // 14.49
+  for (int i = 92; i < 97; ++i) CHECK_EQ(pts(i), 20u);  // 18.84
 }
 
 TEST(manual_unlock_and_lookup) {

@@ -358,16 +358,32 @@ std::vector<uint32_t> Totaled(std::vector<uint32_t> points, uint32_t total) {
 }  // namespace
 
 TEST(points_total_scales_up_and_down) {
-  // Up: 333.3 and 666.7 round to exactly 1000.
-  CHECK_EQ(Totaled({100, 200}, 1000), (std::vector<uint32_t>{333, 667}));
-  CHECK_EQ(Totaled({10, 20, 30}, 1000), (std::vector<uint32_t>{167, 333, 500}));
-  // 999 after rounding: the first largest gets the missing point.
-  CHECK_EQ(Totaled({5, 5, 5}, 1000), (std::vector<uint32_t>{334, 333, 333}));
-  // Down works as points_cap does.
-  CHECK_EQ(Totaled({500, 500, 500}, 1000), (std::vector<uint32_t>{334, 333, 333}));
-  // The remainder goes to the shares rounded down the most, not all to one.
-  CHECK_EQ(Totaled({1, 1, 1, 2}, 12), (std::vector<uint32_t>{3, 2, 2, 5}));  // 2.4 2.4 2.4 4.8
+  // Up, in steps of 5: 333.3 and 666.7 come out as 335 and 665.
+  CHECK_EQ(Totaled({100, 200}, 1000), (std::vector<uint32_t>{335, 665}));
+  CHECK_EQ(Totaled({10, 20, 30}, 1000), (std::vector<uint32_t>{165, 335, 500}));
+  CHECK_EQ(Totaled({7, 13}, 1000), (std::vector<uint32_t>{350, 650}));
+  // 995 after rounding: the first largest gets the missing step.
+  CHECK_EQ(Totaled({5, 5, 5}, 1000), (std::vector<uint32_t>{335, 335, 330}));
+  // Down works the same way.
+  CHECK_EQ(Totaled({500, 500, 500}, 1000), (std::vector<uint32_t>{335, 335, 330}));
+  CHECK_EQ(Totaled({3, 3, 3, 3, 3, 3}, 30), std::vector<uint32_t>(6, 5));
+  // 1-point jokes stay at 1. The 1-4 points the steps leave go to one value,
+  // the largest ending in 5 (125 to 127, 15 to 19, 5 to 9), else the largest.
+  CHECK_EQ(Totaled({1, 1, 1, 10, 20, 50}, 1000), (std::vector<uint32_t>{1, 1, 1, 127, 250, 620}));
+  CHECK_EQ(Totaled({1, 10, 20, 30}, 100), (std::vector<uint32_t>{1, 19, 30, 50}));
+  CHECK_EQ(Totaled({1, 3, 9, 30}, 100), (std::vector<uint32_t>{1, 9, 20, 70}));
+  CHECK_EQ(Totaled({1, 10, 20}, 100), (std::vector<uint32_t>{1, 30, 69}));
+  // Five jokes leave 995: nothing left over.
+  CHECK_EQ(Totaled({1, 1, 1, 1, 1, 10, 20, 50}, 1000),
+           (std::vector<uint32_t>{1, 1, 1, 1, 1, 125, 250, 620}));
+  CHECK_EQ(Totaled({1, 1, 1, 2}, 12), (std::vector<uint32_t>{1, 1, 1, 9}));
+  CHECK_EQ(Totaled({10, 20}, 1001), (std::vector<uint32_t>{335, 666}));
+  // A list of nothing but 1-pointers scales like any other.
+  CHECK_EQ(Totaled({1, 1}, 1000), (std::vector<uint32_t>{500, 500}));
+  // Too small for 5 each: single points, the remainder going to the shares
+  // rounded down the most, not all to one.
   CHECK_EQ(Totaled({3, 3, 3, 3, 3, 3}, 10), (std::vector<uint32_t>{2, 2, 2, 2, 1, 1}));
+  CHECK_EQ(Totaled({2, 2, 2, 4}, 12), (std::vector<uint32_t>{3, 2, 2, 5}));  // 2.4 2.4 2.4 4.8
   // Zero stays zero; already at the total, no points, or total 0: untouched.
   CHECK_EQ(Totaled({0, 5}, 1000), (std::vector<uint32_t>{0, 1000}));
   CHECK_EQ(Totaled({400, 600}, 1000), (std::vector<uint32_t>{400, 600}));
@@ -377,8 +393,9 @@ TEST(points_total_scales_up_and_down) {
 
 TEST(points_total_keeps_the_order) {
   // A RetroAchievements-style list: 314 achievements, 3338 points, scaled
-  // down to 1000. Shares raised to the 1-point minimum must not also win a
-  // rounding point, or some 3-pointers outrank every 5-pointer.
+  // down to 1000 (too many for 5 each, so single points). Shares raised to
+  // the 1-point minimum must not also win a rounding point, or some
+  // 3-pointers outrank every 5-pointer.
   std::vector<uint32_t> points;
   for (const auto& [value, count] : std::vector<std::pair<uint32_t, int>>{
            {1, 6}, {2, 9}, {3, 127}, {4, 2}, {5, 30}, {10, 75}, {25, 53}, {50, 10}, {100, 2}})
@@ -398,9 +415,11 @@ TEST(points_total_keeps_the_order) {
   total = 0;
   for (uint32_t p : upped) total += p;
   CHECK_EQ(total, 1000u);
-  for (size_t i = 0; i < up.size(); ++i)
+  for (size_t i = 0; i < up.size(); ++i) {
+    CHECK_EQ(upped[i] % 5, 0u);
     for (size_t j = 0; j < up.size(); ++j)
       if (up[i] < up[j]) CHECK(upped[i] <= upped[j]);
+  }
 }
 
 TEST(load_set_json_from_memory) {
